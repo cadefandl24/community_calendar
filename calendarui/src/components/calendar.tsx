@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import { Scheduler } from 'calendarkit-pro';
@@ -9,27 +9,34 @@ import EventAttendees from './EventAttendees';
 import UpcomingEvents from './UpcomingEvents';
 import { useCalendarHub } from '../hooks/useCalendarHub';
 import { API_URL } from '../lib/api';
+import { expandRecurringEvents } from '../lib/recurrence';
+import type { Recurrence } from '../lib/recurrence';
 
 // Shape of an event as the C# API sends it (see EventResponseDto.cs)
 type EventDto = {
   id: string; calendarId: string; title: string; start: string; end: string;
-  allDay: boolean; description?: string | null; location?: string | null;  createdBy: string; attendeeIds: string[];
+  allDay: boolean; description?: string | null; createdBy: string; attendeeIds: string[];
   color?: string | null;
+  location?: string | null;
   recurrence?: {
     freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
     interval?: number | null; count?: number | null; until?: string | null;
+    byDay?: string[] | null;   // weekly only: e.g. ["MO", "WE", "FR"]
   } | null;
 };
 
 const fromDto = (e: EventDto): CalendarEvent => ({
   id: e.id, title: e.title, start: new Date(e.start), end: new Date(e.end),
-  allDay: e.allDay, description: e.description ?? undefined, location: e.location ?? undefined,
-  createdBy: e.createdBy, attendeeIds: e.attendeeIds, color: e.color ?? undefined,
+  allDay: e.allDay, description: e.description ?? undefined,
+  createdBy: e.createdBy, attendeeIds: e.attendeeIds,
+  color: e.color ?? undefined,
+  location: e.location ?? undefined,
   recurrence: e.recurrence ? {
     freq: e.recurrence.freq,
     interval: e.recurrence.interval ?? undefined,
     count: e.recurrence.count ?? undefined,
     until: e.recurrence.until ? new Date(e.recurrence.until) : undefined,
+    byDay: e.recurrence.byDay ?? undefined,
   } : undefined,
 } as CalendarEvent);
 
@@ -115,6 +122,9 @@ export default function Calendar({ calendarId, role, onRemoved }: {
     return () => controller.abort();
   }, [api, calendarId]);
 
+  // Repeating events turned into one copy per date (CalendarKit can't do "every Mon, Wed and Fri" itself)
+  const displayEvents = useMemo(() => expandRecurringEvents(events, date), [events, date]);
+
   const upsert = (e: CalendarEvent) =>
     setEvents(prev => prev.some(x => x.id === e.id)
       ? prev.map(x => (x.id === e.id ? e : x))
@@ -135,13 +145,14 @@ export default function Calendar({ calendarId, role, onRemoved }: {
   const body = (e: Partial<CalendarEvent>) => JSON.stringify({
     calendarId, title: e.title?.trim(), start: e.start, end: e.end,
     allDay: e.allDay ?? false, description: e.description ?? null,
-    location: typeof e.location === 'string' && e.location.trim() ? e.location.trim() : null,
     color: e.color ?? null,
+    location: typeof e.location === 'string' && e.location.trim() ? e.location.trim() : null,
     recurrence: e.recurrence ? {
       freq: e.recurrence.freq,
       interval: e.recurrence.interval ?? null,
       count: e.recurrence.count ?? null,
       until: e.recurrence.until ?? null,
+      byDay: (e.recurrence as Recurrence).byDay ?? null,
     } : null,
   });
 
@@ -166,7 +177,9 @@ export default function Calendar({ calendarId, role, onRemoved }: {
       const shift = new Date(changed.start).getTime() - copyStart;
       const length = new Date(changed.end).getTime() - new Date(changed.start).getTime();
       const start = new Date(new Date(series.start).getTime() + shift);
-      e = { ...changed, id, start, end: new Date(start.getTime() + length) };
+      // Copies carry no repeat settings, so keep the series' own unless the dialog changed them
+      const recurrence = 'recurrence' in changed ? changed.recurrence : series.recurrence;
+      e = { ...series, ...changed, id, start, end: new Date(start.getTime() + length), recurrence };
     }
 
     upsert(e); // optimistic
@@ -207,7 +220,7 @@ export default function Calendar({ calendarId, role, onRemoved }: {
       <LocalTime />
       <div ref={findSidebarContent} style={{ height: 700 }}>
         <Scheduler
-          events={events} view={view} onViewChange={setView}
+          events={displayEvents} view={view} onViewChange={setView}
           date={date} onDateChange={setDate}
           onEventCreate={createEvent} onEventUpdate={updateEvent}
           onEventDelete={deleteEvent} onEventDrop={moveEvent} onEventResize={moveEvent}
@@ -220,6 +233,8 @@ export default function Calendar({ calendarId, role, onRemoved }: {
             return (
               <EventDialog
                 {...props}
+                // The clicked copy's date and time, with the series' repeat settings
+                event={props.event && event ? { ...props.event, recurrence: event.recurrence } : props.event}
                 attendance={event && userId ? {
                   going: attendeeIds.includes(userId),
                   pending: attendancePending,
@@ -243,7 +258,7 @@ export default function Calendar({ calendarId, role, onRemoved }: {
             );
           }}
         />
-        {sidebarContent && createPortal(<UpcomingEvents events={events} status={eventStatus} />, sidebarContent)}
+        {sidebarContent && createPortal(<UpcomingEvents events={displayEvents} status={eventStatus} />, sidebarContent)}
       </div>
     </div>
   );

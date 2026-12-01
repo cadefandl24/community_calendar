@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import './EventAttendees.css';
 
-type Attendee = { userId: string; username: string | null };
+type Attendee = { userId: string; username: string | null; email: string | null };
 
 type Props = {
     eventId: string;
@@ -23,6 +23,7 @@ export default function EventAttendees({ eventId, attendeeIds, userId, canRemove
     const [removingId, setRemovingId] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [openEmailId, setOpenEmailId] = useState<string | null>(null);   // whose email is showing
 
     // Reload the names whenever the list of ids changes
     const idsKey = attendeeIds.join(',');
@@ -78,7 +79,26 @@ export default function EventAttendees({ eventId, attendeeIds, userId, canRemove
                         const name = isMe ? 'You' : (attendee.username?.trim() || 'Calendar member');
                         return (
                             <li key={attendee.userId}>
-                                <span className="event-attendees-name">{name}</span>
+                                <span className="event-attendees-person">
+                                    {/* Click a name to show (or hide) that person's email */}
+                                    <button
+                                        type="button"
+                                        className="event-attendees-name"
+                                        aria-expanded={openEmailId === attendee.userId}
+                                        aria-controls={`${id}-email-${attendee.userId}`}
+                                        onClick={() => setOpenEmailId(current => current === attendee.userId ? null : attendee.userId)}
+                                    >
+                                        {name}
+                                        <span className="event-attendees-chevron" aria-hidden="true">{openEmailId === attendee.userId ? '▴' : '▾'}</span>
+                                    </button>
+                                    {openEmailId === attendee.userId && (
+                                        <span id={`${id}-email-${attendee.userId}`} className="event-attendees-email">
+                                            {attendee.email
+                                                ? <a href={`mailto:${attendee.email}`}>{attendee.email}</a>
+                                                : 'No email on file'}
+                                        </span>
+                                    )}
+                                </span>
                                 {canRemove && !isMe && (
                                     confirmId === attendee.userId ? (
                                         <span className="event-attendees-actions">

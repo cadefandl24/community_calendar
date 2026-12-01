@@ -42,6 +42,7 @@ export default function UpcomingEvents({ events, status }: Props) {
             <span className="community-up-next-arrow" aria-hidden="true">›</span>
           </summary>
           {!event.allDay && <p>Ends {dateFormat.format(event.end)} · {timeFormat.format(event.end)}</p>}
+          {typeof event.location === 'string' && event.location && <p>Where: {event.location}</p>}
           {event.description && <p>{event.description}</p>}
           {event.allDay && !event.description && <p>All-day event</p>}
         </details>

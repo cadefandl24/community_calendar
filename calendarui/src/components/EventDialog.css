@@ -430,8 +430,124 @@
         overflow-wrap: anywhere;
     }
 
+/* "Open in Google Maps" / "Open link" next to the location */
+.event-dialog-location-link {
+    color: #203e32;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+}
+
+    .event-dialog-location-link:hover {
+        color: #315c49;
+    }
+
+    .event-dialog-location-link:focus-visible {
+        outline: 3px solid #c56b36;
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+
 @media (max-width: 540px) {
     .event-dialog-tabs {
         padding: 0 20px;
     }
 }
+
+/* Repeat: the day-of-week circles (S M T W T F S) */
+.event-weekdays,
+.event-ends {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+    .event-weekdays legend,
+    .event-ends legend {
+        margin-bottom: 8px;
+        color: #203e32;
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+.event-weekdays-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.event-weekday {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #c9d3c4;
+    border-radius: 50%;
+    background: white;
+    color: #203e32;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+    /* The real checkbox covers the circle, invisible, so clicks and keyboard still work */
+    .event-weekday input {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .event-weekday:has(input:checked) {
+        border-color: #203e32;
+        background: #203e32;
+        color: white;
+    }
+
+    .event-weekday:has(input:focus-visible) {
+        outline: 3px solid #c56b36;
+        outline-offset: 2px;
+    }
+
+/* Repeat: Ends Never / On <date> */
+.event-ends {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+    .event-ends legend {
+        float: left;
+        width: 100%;
+    }
+
+.event-ends-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    color: #203e32;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.event-ends-date {
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 1px solid #c9d3c4;
+    border-radius: 10px;
+    background: white;
+    color: #203e32;
+    font: inherit;
+    font-size: 14px;
+}
+
+    .event-ends-date:disabled {
+        opacity: 0.5;
+    }

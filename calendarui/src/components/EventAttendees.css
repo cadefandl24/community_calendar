@@ -46,11 +46,59 @@
             border-top: 1px solid #ecefe6;
         }
 
-.event-attendees-name {
+/* The name and, once clicked, the email under it */
+.event-attendees-person {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+/* The name is a button that shows or hides the person's email
+   (written this way so it wins over the Remove/Keep button style below) */
+.event-dialog .event-attendees-list .event-attendees-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    background: none;
     color: #203e32;
+    font: inherit;
     font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+    .event-dialog .event-attendees-list .event-attendees-name:hover:not(:disabled) {
+        background: none;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .event-dialog .event-attendees-list .event-attendees-name:focus-visible {
+        outline: 3px solid #c56b36;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+
+.event-attendees-chevron {
+    color: #758071;
+    font-size: 11px;
+}
+
+.event-attendees-email {
+    color: #59665e;
+    font-size: 13px;
     overflow-wrap: anywhere;
 }
+
+    .event-attendees-email a {
+        color: #203e32;
+        text-underline-offset: 3px;
+    }
 
 .event-attendees-actions {
     display: flex;
