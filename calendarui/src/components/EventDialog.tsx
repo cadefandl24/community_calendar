@@ -129,7 +129,7 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
                 return {href: location, label: 'Open link' };
             return {
                 href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
-                label: 'View on Google Maps'
+                label: '    View on Google Maps'
             }
     }
 
