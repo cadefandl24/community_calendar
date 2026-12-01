@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import type { CalendarEvent, CalendarProps } from 'calendarkit-pro';
+import { WEEK_DAYS, dayCodeOf, describeRecurrence } from '../lib/recurrence';
+import type { Recurrence } from '../lib/recurrence';
 import './EventDialog.css';
 
 type Props = Omit<Parameters<NonNullable<CalendarProps['renderEventForm']>>[0], 'isOpen'> & {
@@ -34,9 +36,6 @@ const whenFormat = new Intl.DateTimeFormat(undefined, {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 });
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const repeatLabels: Record<string, string> = {
-    DAILY: 'Daily', WEEKLY: 'Weekly', MONTHLY: 'Monthly', YEARLY: 'Yearly',
-};
 
 // "Sat, Nov 14, 3:00 PM – 5:00 PM", or just the day for all-day events
 function describeWhen(event: CalendarEvent) {
@@ -44,6 +43,22 @@ function describeWhen(event: CalendarEvent) {
     const end = new Date(event.end);
     if (event.allDay) return dayFormat.format(start);
     return whenFormat.formatRange(start, end);
+}
+
+// A location becomes a link: web addresses (like a Zoom link) open as they are,
+// anything else (a place or address) opens as a Google Maps search.
+function locationLink(location: string) {
+    if (/^https?:\/\//i.test(location)) return { href: location, label: 'Open link' };
+    return {
+        href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
+        label: 'Open in Google Maps',
+    };
+}
+
+// <input type="date"> uses "2026-12-20" in local time
+function localDate(date: Date) {
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 // datetime-local expects local wall time rather than a UTC ISO string.
@@ -60,9 +75,14 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
     const [end, setEnd] = useState(() => localDateTime(event?.end ?? new Date((initialDate ?? new Date()).getTime() + 3600000)));
     const [description, setDescription] = useState(event?.description ?? '');
     const [location, setLocation] = useState<string>(typeof event?.location === 'string' ? event.location : '');
-    const [guests, setGuests] = useState(event?.guests?.join(', ') ?? '');
-    const [recurrence, setRecurrence] = useState(event?.recurrence?.freq ?? '');
-    const [reminder, setReminder] = useState(event?.reminders?.[0]?.time.toString() ?? '30');
+    const existingRepeat = event?.recurrence as Recurrence | undefined;
+    const [recurrence, setRecurrence] = useState(existingRepeat?.freq ?? '');
+    // Weekly: which days. Starts on the event's own weekday.
+    const [byDay, setByDay] = useState<string[]>(() =>
+        existingRepeat?.byDay?.length ? existingRepeat.byDay : [dayCodeOf(new Date(event?.start ?? initialDate ?? new Date()))]);
+    // When it stops repeating: "never", or on the date in repeatUntil
+    const [ends, setEnds] = useState<'never' | 'on'>(existingRepeat?.until ? 'on' : 'never');
+    const [repeatUntil, setRepeatUntil] = useState(() => existingRepeat?.until ? localDate(new Date(existingRepeat.until)) : '');
     const [color, setColor] = useState(event?.color ?? '');
     const [error, setError] = useState('');
     const [attendanceError, setAttendanceError] = useState('');
@@ -104,6 +124,38 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
         }
     }
 
+    // The repeat settings from the form, or undefined for "Does not repeat"
+    function repeatSettings(): Recurrence | undefined {
+        if (!recurrence) return undefined;
+        return {
+            ...existingRepeat,   // keeps settings the form doesn't show, like "every 2 weeks"
+            freq: recurrence as Recurrence['freq'],
+            byDay: recurrence === 'WEEKLY' ? WEEK_DAYS.map(day => day.code).filter(code => byDay.includes(code)) : undefined,
+            // The end date counts as a whole day, so an event that evening still happens
+            until: ends === 'on' && repeatUntil ? new Date(`${repeatUntil}T23:59:59`) : undefined,
+        };
+    }
+
+    function toggleDay(code: string) {
+        setByDay(current => current.includes(code) ? current.filter(day => day !== code) : [...current, code]);
+    }
+
+    function changeRepeat(freq: string) {
+        setRecurrence(freq);
+        // Switching to weekly with no days picked: start with the event's own weekday
+        if (freq === 'WEEKLY' && byDay.length === 0) setByDay([dayCodeOf(new Date(start))]);
+    }
+
+    function chooseEnds(value: 'never' | 'on') {
+        setEnds(value);
+        // Suggest a month after the start the first time "On" is picked
+        if (value === 'on' && !repeatUntil) {
+            const suggestion = new Date(start);
+            suggestion.setMonth(suggestion.getMonth() + 1);
+            setRepeatUntil(localDate(suggestion));
+        }
+    }
+
     function save(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         if (!title.trim()) return setError('Give your event a title.');
@@ -112,25 +164,19 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
         if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || endDate <= startDate) {
             return setError('Choose an end date and time after the start.');
         }
+        if (recurrence === 'WEEKLY' && byDay.length === 0) return setError('Pick at least one day for it to repeat on.');
+        if (recurrence && ends === 'on') {
+            if (!repeatUntil) return setError('Choose the date it stops repeating, or pick “Never”.');
+            if (repeatUntil < localDate(startDate)) return setError('The repeat end date must be on or after the start date.');
+        }
         const next: Partial<CalendarEvent> = {
             ...event, title: title.trim(), start: startDate, end: endDate,
             description, location,
-            guests: guests.split(',').map(guest => guest.trim()).filter(Boolean),
-            recurrence: recurrence ? { ...event?.recurrence, freq: recurrence as NonNullable<CalendarEvent['recurrence']>['freq'] } : undefined,
+            recurrence: repeatSettings(),
             color: color || undefined,
-            reminders: reminder ? [{ id: event?.reminders?.[0]?.id ?? crypto.randomUUID(), type: 'notification', time: Number(reminder), label: `${reminder} minutes before` }] : [],
         };
         onSave(next);
         onClose();
-    }
-
-    function locationLink(location: string) {
-            if (/^https?:\/\//i.test(location))
-                return {href: location, label: 'Open link' };
-            return {
-                href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
-                label: '    View on Google Maps'
-            }
     }
 
     const attendanceBox = attendance && (
@@ -204,7 +250,7 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
                     >
                         {(eventLocation || event.description || event.recurrence) && (
                             <dl className="event-dialog-summary">
-                                {event.recurrence && (<><dt>Repeats</dt><dd>{repeatLabels[event.recurrence.freq] ?? event.recurrence.freq}</dd></>)}
+                                {event.recurrence && (<><dt>Repeats</dt><dd>{describeRecurrence(event.recurrence as Recurrence)}</dd></>)}
                                 {eventLocation && (
                                     <>
                                         <dt>Where</dt>
@@ -270,15 +316,56 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
                                 <label className="event-field">Starts <input type="datetime-local" required value={start} onChange={e => setStart(e.target.value)} /></label>
                                 <label className="event-field">Ends <input type="datetime-local" required value={end} onChange={e => setEnd(e.target.value)} /></label>
                             </div>
-                            <label className="event-field">Location <span className="event-field-optional">Optional</span><input value={location} onChange={e => setLocation(e.target.value)} placeholder="Add a place or meeting link" /></label>
+                            <label className="event-field">Location <span className="event-field-optional">Optional</span><input value={location} maxLength={200} onChange={e => setLocation(e.target.value)} placeholder="Add a place or meeting link" /></label>
                             <label className="event-field">Details <span className="event-field-optional">Optional</span><textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="Anything people should know?" /></label>
-                            <details className="event-dialog-options"><summary>More options <span>Guests, reminders & repeat</span></summary>
+                            <details className="event-dialog-options" open={Boolean(existingRepeat)}>
+                                <summary>Repeat <span>{recurrence ? describeRecurrence(repeatSettings() as Recurrence) : 'Does not repeat'}</span></summary>
                                 <div className="event-dialog-extra">
-                                    <label className="event-field">Guests<input value={guests} onChange={e => setGuests(e.target.value)} placeholder="Email addresses, separated by commas" /><small>Stores guest details; invitations are not sent.</small></label>
-                                    <div className="event-time-row">
-                                        <label className="event-field">Reminder<select value={reminder} onChange={e => setReminder(e.target.value)}><option value="">None</option>{[...new Set([5, 10, 15, 30, 60, 1440, ...(reminder ? [Number(reminder)] : [])])].sort((a, b) => a - b).map(minutes => <option key={minutes} value={minutes}>{minutes === 1440 ? '1 day before' : `${minutes} minutes before`}</option>)}</select></label>
-                                        <label className="event-field">Repeat<select value={recurrence} onChange={e => setRecurrence(e.target.value)}><option value="">Does not repeat</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option></select></label>
-                                    </div>
+                                    <label className="event-field">Repeats
+                                        <select value={recurrence} onChange={e => changeRepeat(e.target.value)}>
+                                            <option value="">Does not repeat</option>
+                                            <option value="DAILY">Daily</option>
+                                            <option value="WEEKLY">Weekly, on the days below</option>
+                                            <option value="MONTHLY">Monthly</option>
+                                            <option value="YEARLY">Yearly</option>
+                                        </select>
+                                    </label>
+                                    {recurrence === 'WEEKLY' && (
+                                        <fieldset className="event-weekdays">
+                                            <legend>Repeat on</legend>
+                                            <div className="event-weekdays-options">
+                                                {WEEK_DAYS.map(day => (
+                                                    <label key={day.code} className="event-weekday" title={day.name}>
+                                                        <input type="checkbox" checked={byDay.includes(day.code)} onChange={() => toggleDay(day.code)} />
+                                                        <span aria-hidden="true">{day.short}</span>
+                                                        <span className="event-visually-hidden">{day.name}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </fieldset>
+                                    )}
+                                    {recurrence && (
+                                        <fieldset className="event-ends">
+                                            <legend>Ends</legend>
+                                            <label className="event-ends-option">
+                                                <input type="radio" name={`${headingId}-ends`} checked={ends === 'never'} onChange={() => chooseEnds('never')} />
+                                                Never
+                                            </label>
+                                            <label className="event-ends-option">
+                                                <input type="radio" name={`${headingId}-ends`} checked={ends === 'on'} onChange={() => chooseEnds('on')} />
+                                                On
+                                            </label>
+                                            <input
+                                                type="date"
+                                                className="event-ends-date"
+                                                aria-label="Last day it repeats"
+                                                value={repeatUntil}
+                                                min={start.slice(0, 10)}
+                                                disabled={ends !== 'on'}
+                                                onChange={e => setRepeatUntil(e.target.value)}
+                                            />
+                                        </fieldset>
+                                    )}
                                 </div>
                             </details>
                             {error && <p className="event-dialog-error" role="alert">{error}</p>}

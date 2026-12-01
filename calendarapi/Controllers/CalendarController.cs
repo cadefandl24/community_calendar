@@ -61,7 +61,14 @@ public class CalendarController : ControllerBase
                 join p in _db.UserProfiles on a.UserId equals p.UserId into profiles
                 from p in profiles.DefaultIfEmpty()
                 orderby a.JoinedAt
-                select new { a.UserId, a.JoinedAt, Username = p != null ? p.Username : null })
+                select new
+                {
+                    a.UserId,
+                    a.JoinedAt,
+                    Username = p != null ? p.Username : null,
+                    // Shown when someone clicks a name in "Who's going" (only members of the calendar get here)
+                    Email = p != null && p.Email != null ? p.Email : a.Email
+                })
             .ToListAsync();
         return Ok(attendees);
     }
@@ -248,6 +255,7 @@ public class CalendarController : ControllerBase
 
     private const int MaxLocationLength = 200;
 
+    // Trims the location; empty means "no location". False if it's too long for the column.
     private static bool TryCleanLocation(string? location, out string? cleaned)
     {
         cleaned = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
@@ -260,6 +268,8 @@ public class CalendarController : ControllerBase
             : d.ToUniversalTime();
 
     private static readonly string[] Frequencies = { "DAILY", "WEEKLY", "MONTHLY", "YEARLY" };
+    // Days of the week in the iCalendar format, in calendar order (Sunday first)
+    private static readonly string[] WeekDays = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
 
     // Copies the repeat settings onto the event. Returns an error message, or null if they're fine.
     private static string? ApplyRecurrence(Event ev, RecurrenceDto? r)
@@ -270,6 +280,7 @@ public class CalendarController : ControllerBase
             ev.RecurrenceInterval = null;
             ev.RecurrenceCount = null;
             ev.RecurrenceUntil = null;
+            ev.RecurrenceByDay = null;
             return null;
         }
 
@@ -277,11 +288,23 @@ public class CalendarController : ControllerBase
         if (!Frequencies.Contains(freq)) return "recurrence.freq must be DAILY, WEEKLY, MONTHLY or YEARLY";
         if (r.Interval is < 1) return "recurrence.interval must be at least 1";
         if (r.Count is < 1) return "recurrence.count must be at least 1";
+        if (r.Until is { } end && ToUtc(end) < ev.StartTime) return "The repeat end date must be after the event starts";
+
+        // Days of the week only make sense for weekly events
+        string? byDay = null;
+        if (freq == "WEEKLY" && r.ByDay is { Length: > 0 })
+        {
+            var days = r.ByDay.Select(d => d.Trim().ToUpperInvariant()).Distinct().ToList();
+            if (days.Any(d => !WeekDays.Contains(d)))
+                return "recurrence.byDay must only contain SU, MO, TU, WE, TH, FR or SA";
+            byDay = string.Join(",", WeekDays.Where(days.Contains));   // stored in calendar order, e.g. "MO,WE,FR"
+        }
 
         ev.RecurrenceFreq = freq;
         ev.RecurrenceInterval = r.Interval;
         ev.RecurrenceCount = r.Count;
         ev.RecurrenceUntil = r.Until is { } until ? ToUtc(until) : null;
+        ev.RecurrenceByDay = byDay;
         return null;
     }
 }
