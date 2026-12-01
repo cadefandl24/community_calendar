@@ -155,6 +155,9 @@ namespace calendarapi.Migrations
                     b.Property<string>("GoogleId")
                         .HasColumnType("text");
 
+                    b.Property<string>("Location")
+                        .HasColumnType("text");
+
                     b.Property<int?>("RecurrenceCount")
                         .HasColumnType("integer");
 

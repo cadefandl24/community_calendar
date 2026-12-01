@@ -75,12 +75,15 @@ public class CalendarController : ControllerBase
         if (!await IsMemberAsync(dto.CalendarId, requireEditorOrOwner: true)) return Forbid();
         if (!TryNormalizeColor(dto.Color, out var color))
             return BadRequest(new { error = "color must look like #2563eb" });
+        if (!TryCleanLocation(dto.Location, out var location))
+            return BadRequest(new { error = $"location must be {MaxLocationLength} characters or fewer" });
         var ev = new Event
         {
             CalendarId = dto.CalendarId,
             CreatedByUserId = UserId,
             Title = dto.Title.Trim(),
             Description = dto.Description,
+            Location = location,
             StartTime = ToUtc(dto.Start),
             EndTime = ToUtc(dto.End),
             AllDay = dto.AllDay,
@@ -108,9 +111,12 @@ public class CalendarController : ControllerBase
         if (!await CanChangeEventAsync(ev)) return Forbid();
         if (!TryNormalizeColor(dto.Color, out var color))
             return BadRequest(new { error = "color must look like #2563eb" });
+        if (!TryCleanLocation(dto.Location, out var location))
+            return BadRequest(new { error = $"location must be {MaxLocationLength} characters or fewer" });
 
         ev.Title = dto.Title.Trim();
         ev.Description = dto.Description;
+        ev.Location = location;
         ev.StartTime = ToUtc(dto.Start);
         ev.EndTime = ToUtc(dto.End);
         ev.AllDay = dto.AllDay;
@@ -238,6 +244,14 @@ public class CalendarController : ControllerBase
     {
         normalized = string.IsNullOrWhiteSpace(color) ? null : color.Trim().ToLowerInvariant();
         return normalized == null || Regex.IsMatch(normalized, "^#[0-9a-f]{6}$");
+    }
+
+    private const int MaxLocationLength = 200;
+
+    private static bool TryCleanLocation(string? location, out string? cleaned)
+    {
+        cleaned = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
+        return cleaned == null || cleaned.Length <= MaxLocationLength;
     }
 
     private static DateTime ToUtc(DateTime d) =>
