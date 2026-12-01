@@ -124,6 +124,15 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
         onClose();
     }
 
+    function locationLink(location: string) {
+            if (/^https?:\/\//i.test(location))
+                return {href: location, label: 'Open link' };
+            return {
+                href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
+                label: 'View on Google Maps'
+            }
+    }
+
     const attendanceBox = attendance && (
         <div className="event-dialog-attendance">
             <div className="event-dialog-attendance-row">

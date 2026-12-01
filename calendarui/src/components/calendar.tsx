@@ -13,7 +13,7 @@ import { API_URL } from '../lib/api';
 // Shape of an event as the C# API sends it (see EventResponseDto.cs)
 type EventDto = {
   id: string; calendarId: string; title: string; start: string; end: string;
-  allDay: boolean; description?: string | null; createdBy: string; attendeeIds: string[];
+  allDay: boolean; description?: string | null; location?: string | null;  createdBy: string; attendeeIds: string[];
   color?: string | null;
   recurrence?: {
     freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
@@ -23,9 +23,8 @@ type EventDto = {
 
 const fromDto = (e: EventDto): CalendarEvent => ({
   id: e.id, title: e.title, start: new Date(e.start), end: new Date(e.end),
-  allDay: e.allDay, description: e.description ?? undefined,
-  createdBy: e.createdBy, attendeeIds: e.attendeeIds,
-  color: e.color ?? undefined,
+  allDay: e.allDay, description: e.description ?? undefined, location: e.location ?? undefined,
+  createdBy: e.createdBy, attendeeIds: e.attendeeIds, color: e.color ?? undefined,
   recurrence: e.recurrence ? {
     freq: e.recurrence.freq,
     interval: e.recurrence.interval ?? undefined,
@@ -136,6 +135,7 @@ export default function Calendar({ calendarId, role, onRemoved }: {
   const body = (e: Partial<CalendarEvent>) => JSON.stringify({
     calendarId, title: e.title?.trim(), start: e.start, end: e.end,
     allDay: e.allDay ?? false, description: e.description ?? null,
+    location: typeof e.location === 'string' && e.location.trim() ? e.location.trim() : null,
     color: e.color ?? null,
     recurrence: e.recurrence ? {
       freq: e.recurrence.freq,
