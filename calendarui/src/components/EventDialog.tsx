@@ -129,7 +129,7 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
                 return {href: location, label: 'Open link' };
             return {
                 href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
-                label: 'View on Google Maps'
+                label: '    View on Google Maps'
             }
     }
 
@@ -205,7 +205,23 @@ export default function EventDialog({ event, initialDate, onSave, onDelete, onCl
                         {(eventLocation || event.description || event.recurrence) && (
                             <dl className="event-dialog-summary">
                                 {event.recurrence && (<><dt>Repeats</dt><dd>{repeatLabels[event.recurrence.freq] ?? event.recurrence.freq}</dd></>)}
-                                {eventLocation && (<><dt>Where</dt><dd>{eventLocation}</dd></>)}
+                                {eventLocation && (
+                                    <>
+                                        <dt>Where</dt>
+                                        <dd>
+                                            {eventLocation}{' '}
+                                            <a
+                                                className="event-dialog-location-link"
+                                                href={locationLink(eventLocation).href}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                {locationLink(eventLocation).label}
+                                                <span className="event-visually-hidden"> (opens in a new tab)</span>
+                                            </a>
+                                        </dd>
+                                    </>
+                                )}
                                 {event.description && (<><dt>Details</dt><dd>{event.description}</dd></>)}
                             </dl>
                         )}
