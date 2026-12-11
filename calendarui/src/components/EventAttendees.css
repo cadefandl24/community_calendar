@@ -1,0 +1,136 @@
+/* "Who's going" list, shown in the event dialog's Chat tab */
+.event-attendees {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid #dce1d6;
+    border-radius: 12px;
+    background: #fffdf8;
+}
+
+.event-dialog .event-attendees h3 {
+    margin: 0;
+    color: #203e32;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.event-attendees-status {
+    margin: 0;
+    color: #758071;
+    font-size: 12px;
+}
+
+    .event-attendees-status:empty {
+        display: none;
+    }
+
+.event-attendees-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+    .event-attendees-list li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 12px;
+        min-height: 44px;
+        padding: 4px 0;
+    }
+
+        .event-attendees-list li + li {
+            border-top: 1px solid #ecefe6;
+        }
+
+/* The name and, once clicked, the email under it */
+.event-attendees-person {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+/* The name is a button that shows or hides the person's email
+   (written this way so it wins over the Remove/Keep button style below) */
+.event-dialog .event-attendees-list .event-attendees-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #203e32;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+    .event-dialog .event-attendees-list .event-attendees-name:hover:not(:disabled) {
+        background: none;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .event-dialog .event-attendees-list .event-attendees-name:focus-visible {
+        outline: 3px solid #c56b36;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+
+.event-attendees-chevron {
+    color: #758071;
+    font-size: 11px;
+}
+
+.event-attendees-email {
+    color: #59665e;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+    .event-attendees-email a {
+        color: #203e32;
+        text-underline-offset: 3px;
+    }
+
+.event-attendees-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.event-dialog .event-attendees-list button {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid #c9d1c4;
+    border-radius: 8px;
+    background: #fffdf8;
+    color: #52624f;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+    .event-dialog .event-attendees-list button:hover:not(:disabled) {
+        background: #eef2ea;
+    }
+
+.event-dialog .event-attendees-list .event-attendees-danger {
+    border-color: #b42318;
+    background: #b42318;
+    color: #fff;
+}
+
+    .event-dialog .event-attendees-list .event-attendees-danger:hover:not(:disabled) {
+        background: #8f1c13;
+    }
+
+.event-dialog .event-attendees-list button:disabled {
+    cursor: default;
+    opacity: .6;
+}

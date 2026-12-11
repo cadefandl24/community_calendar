@@ -14,4 +14,7 @@
   <ItemGroup>
     <Folder Include="src\pages\" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include=".vscode\launch.json" />
+  </ItemGroup>
 </Project>

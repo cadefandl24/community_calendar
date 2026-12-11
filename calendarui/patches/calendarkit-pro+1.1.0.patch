@@ -1,0 +1,52 @@
+diff --git a/node_modules/calendarkit-pro/dist/index.js b/node_modules/calendarkit-pro/dist/index.js
+index cb31b55..baadb45 100644
+--- a/node_modules/calendarkit-pro/dist/index.js
++++ b/node_modules/calendarkit-pro/dist/index.js
+@@ -490,8 +490,8 @@ var MonthView = ({
+ }) => {
+   const days = React15.useMemo(() => getMonthGrid(currentDate), [currentDate]);
+   const weekDays = React15.useMemo(() => {
+-    const start = dateFns.startOfWeek(currentDate, { weekStartsOn: 1 });
+-    const end = dateFns.endOfWeek(currentDate, { weekStartsOn: 1 });
++    const start = dateFns.startOfWeek(currentDate, { weekStartsOn: 0 });
++    const end = dateFns.endOfWeek(currentDate, { weekStartsOn: 0 });
+     return dateFns.eachDayOfInterval({ start, end });
+   }, [currentDate]);
+   const getZonedDate = React15.useCallback((date) => {
+@@ -642,8 +642,8 @@ var WeekView = ({
+   locale,
+   readonly
+ }) => {
+-  const start = dateFns.startOfWeek(currentDate, { weekStartsOn: 1 });
+-  const end = dateFns.endOfWeek(currentDate, { weekStartsOn: 1 });
++  const start = dateFns.startOfWeek(currentDate, { weekStartsOn: 0 });
++  const end = dateFns.endOfWeek(currentDate, { weekStartsOn: 0 });
+   const weekDays = dateFns.eachDayOfInterval({ start, end });
+   const hours = Array.from({ length: 24 }, (_, i) => i);
+   const hourHeight = 60;
+diff --git a/node_modules/calendarkit-pro/dist/index.mjs b/node_modules/calendarkit-pro/dist/index.mjs
+index 4c6c220..6a02c33 100644
+--- a/node_modules/calendarkit-pro/dist/index.mjs
++++ b/node_modules/calendarkit-pro/dist/index.mjs
+@@ -469,8 +469,8 @@ var MonthView = ({
+ }) => {
+   const days = useMemo(() => getMonthGrid(currentDate), [currentDate]);
+   const weekDays = useMemo(() => {
+-    const start = startOfWeek(currentDate, { weekStartsOn: 1 });
+-    const end = endOfWeek(currentDate, { weekStartsOn: 1 });
++    const start = startOfWeek(currentDate, { weekStartsOn: 0 });
++    const end = endOfWeek(currentDate, { weekStartsOn: 0 });
+     return eachDayOfInterval({ start, end });
+   }, [currentDate]);
+   const getZonedDate = useCallback((date) => {
+@@ -621,8 +621,8 @@ var WeekView = ({
+   locale,
+   readonly
+ }) => {
+-  const start = startOfWeek(currentDate, { weekStartsOn: 1 });
+-  const end = endOfWeek(currentDate, { weekStartsOn: 1 });
++  const start = startOfWeek(currentDate, { weekStartsOn: 0 });
++  const end = endOfWeek(currentDate, { weekStartsOn: 0 });
+   const weekDays = eachDayOfInterval({ start, end });
+   const hours = Array.from({ length: 24 }, (_, i) => i);
+   const hourHeight = 60;
